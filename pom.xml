@@ -55,6 +55,12 @@
             <version>5.8.25</version>
         </dependency>
 
+        <!-- 本地缓存：滑块验证码答案存储与过期清理 -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>

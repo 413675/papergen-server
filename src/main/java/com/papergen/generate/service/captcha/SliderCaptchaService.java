@@ -1,9 +1,12 @@
 package com.papergen.generate.service.captcha;
 
 import cn.hutool.core.util.IdUtil;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.papergen.generate.constant.CaptchaConstant;
 import com.papergen.generate.domain.vo.CaptchaVO;
 import com.papergen.generate.exception.BusinessException;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -18,21 +21,20 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 滑块验证码：Java2D 生成背景图和拼图块，答案保存在内存中，默认 120 秒过期且一次性使用。
+ * 滑块验证码：Java2D 生成背景图和拼图块，答案存入 Caffeine 缓存，默认写入 120 秒后过期且一次性使用。
  * 校验时客户端传来滑块水平拖动距离，与答案差值在容差内即通过。
  */
 @Service
 public class SliderCaptchaService {
 
     /**
-     * 验证码缓存，key 为 captchaId
+     * 验证码缓存，key 为 captchaId，由 Caffeine 负责过期与容量上限
      */
-    private final Map<String, CaptchaItem> cache = new ConcurrentHashMap<>();
+    private Cache<String, CaptchaItem> cache;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -41,6 +43,14 @@ public class SliderCaptchaService {
 
     @Value("${papergen.captcha.tolerance:5}")
     private int tolerance;
+
+    @PostConstruct
+    void initCache() {
+        cache = Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofSeconds(expireSeconds))
+                .maximumSize(CaptchaConstant.MAX_CACHE_SIZE)
+                .build();
+    }
 
     /**
      * 生成一张新验证码，缺口横坐标即正确答案
@@ -57,8 +67,7 @@ public class SliderCaptchaService {
         BufferedImage pieceImage = cutPiece(background, answerX, answerY);
 
         String captchaId = IdUtil.fastSimpleUUID();
-        evictExpired();
-        cache.put(captchaId, new CaptchaItem(answerX, System.currentTimeMillis() + expireSeconds * 1000L));
+        cache.put(captchaId, new CaptchaItem(answerX));
 
         CaptchaVO vo = new CaptchaVO();
         vo.setCaptchaId(captchaId);
@@ -79,19 +88,12 @@ public class SliderCaptchaService {
         if (captchaId == null || sliderX == null) {
             return false;
         }
-        CaptchaItem item = cache.remove(captchaId);
-        if (item == null || item.expireAt() < System.currentTimeMillis()) {
+        CaptchaItem item = cache.getIfPresent(captchaId);
+        cache.invalidate(captchaId);
+        if (item == null) {
             return false;
         }
         return Math.abs(item.answerX() - sliderX) <= tolerance;
-    }
-
-    /**
-     * 清理已过期条目，避免缓存无限增长
-     */
-    private void evictExpired() {
-        long now = System.currentTimeMillis();
-        cache.entrySet().removeIf(entry -> entry.getValue().expireAt() < now);
     }
 
     /**

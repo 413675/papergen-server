@@ -35,6 +35,11 @@ public final class CaptchaConstant {
      */
     public static final int MARGIN = 10;
 
+    /**
+     * 验证码缓存最大条目数，防止异常刷接口导致内存膨胀
+     */
+    public static final int MAX_CACHE_SIZE = 10_000;
+
     private CaptchaConstant() {
     }
 }
