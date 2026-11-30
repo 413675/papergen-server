@@ -1,5 +1,8 @@
 package com.papergen.generate.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.papergen.generate.constant.ExamConstant;
 import com.papergen.generate.constant.HttpStatus;
@@ -18,11 +21,15 @@ import com.papergen.generate.domain.entity.QuestionComprehensive;
 import com.papergen.generate.domain.entity.QuestionJudge;
 import com.papergen.generate.domain.entity.QuestionShortAnswer;
 import com.papergen.generate.domain.entity.WrongQuestion;
+import com.papergen.generate.domain.model.PageResult;
 import com.papergen.generate.domain.params.ExamAnswerSaveParam;
+import com.papergen.generate.domain.params.PaperQueryParam;
 import com.papergen.generate.domain.params.PaperReassembleParam;
+import com.papergen.generate.domain.params.WrongQuestionQueryParam;
 import com.papergen.generate.domain.vo.ExamDetailVO;
 import com.papergen.generate.domain.vo.ExamPartVO;
 import com.papergen.generate.domain.vo.PaperListItemVO;
+import com.papergen.generate.domain.vo.PaperOptionVO;
 import com.papergen.generate.domain.vo.PaperReassembleVO;
 import com.papergen.generate.domain.vo.QuestionVO;
 import com.papergen.generate.domain.vo.WrongQuestionVO;
@@ -107,52 +114,94 @@ public class PaperExamServiceImpl implements PaperExamService {
     private WrongQuestionService wrongQuestionService;
 
     @Override
-    public List<PaperListItemVO> listMyPapers() {
+    public PageResult<PaperListItemVO> listMyPapers(PaperQueryParam param) {
         Long userId = currentUserId();
-        List<Paper> papers = paperService.lambdaQuery()
+        int pageNum = param.getPageNum();
+        int pageSize = param.getPageSize();
+        String subject = StringUtils.hasText(param.getSubject()) ? param.getSubject().trim() : null;
+        String title = StringUtils.hasText(param.getTitle()) ? param.getTitle().trim() : null;
+
+        LambdaQueryWrapper<Paper> wrapper = Wrappers.lambdaQuery(Paper.class)
+                .eq(Paper::getOwnerId, userId)
+                .eq(subject != null, Paper::getSubject, subject)
+                .like(title != null, Paper::getTitle, title)
+                .orderByDesc(Paper::getUpdateTime);
+        Page<Paper> page = paperService.page(new Page<>(pageNum, pageSize), wrapper);
+
+        List<Paper> papers = page.getRecords();
+        List<PaperListItemVO> result = new ArrayList<>(papers.size());
+        if (!papers.isEmpty()) {
+            List<Long> paperIds = papers.stream().map(Paper::getPaperId).toList();
+            List<ExamRecord> examRecords = examRecordService.lambdaQuery()
+                    .eq(ExamRecord::getOwnerId, userId)
+                    .in(ExamRecord::getPaperId, paperIds)
+                    .orderByDesc(ExamRecord::getExamRecordId)
+                    .list();
+            Map<Long, ExamRecord> latestRecords = new HashMap<>();
+            for (ExamRecord record : examRecords) {
+                latestRecords.putIfAbsent(record.getPaperId(), record);
+            }
+
+            for (Paper paper : papers) {
+                ExamRecord record = latestRecords.get(paper.getPaperId());
+                PaperListItemVO vo = new PaperListItemVO();
+                vo.setPaperId(paper.getPaperId());
+                vo.setTitle(paper.getTitle());
+                vo.setSubject(paper.getSubject());
+                vo.setDescription(paper.getDescription());
+                vo.setQuestionCount(paper.getQuestionCount());
+                vo.setTotalScore(paper.getTotalScore());
+                vo.setUpdateTime(paper.getUpdateTime());
+                if (record == null) {
+                    vo.setStatus(ExamConstant.STATUS_NOT_STARTED);
+                } else {
+                    vo.setStatus(record.getStatus());
+                    vo.setExamRecordId(record.getExamRecordId());
+                    vo.setStartedAt(record.getStartedAt());
+                    vo.setSubmittedAt(record.getSubmittedAt());
+                    if (ExamConstant.STATUS_SUBMITTED.equals(record.getStatus())) {
+                        vo.setScore(record.getScore());
+                    }
+                }
+                result.add(vo);
+            }
+        }
+        return PageResult.of(result, page.getTotal(), pageNum, pageSize);
+    }
+
+    @Override
+    public List<String> listPaperSubjects() {
+        Long userId = currentUserId();
+        return paperService.lambdaQuery()
+                .select(Paper::getSubject)
                 .eq(Paper::getOwnerId, userId)
                 .orderByDesc(Paper::getUpdateTime)
-                .list();
-        if (papers.isEmpty()) {
-            return List.of();
-        }
+                .list()
+                .stream()
+                .map(Paper::getSubject)
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .distinct()
+                .toList();
+    }
 
-        List<Long> paperIds = papers.stream().map(Paper::getPaperId).toList();
-        List<ExamRecord> records = examRecordService.lambdaQuery()
-                .eq(ExamRecord::getOwnerId, userId)
-                .in(ExamRecord::getPaperId, paperIds)
-                .orderByDesc(ExamRecord::getExamRecordId)
-                .list();
-        Map<Long, ExamRecord> latestRecords = new HashMap<>();
-        for (ExamRecord record : records) {
-            latestRecords.putIfAbsent(record.getPaperId(), record);
-        }
-
-        List<PaperListItemVO> result = new ArrayList<>(papers.size());
-        for (Paper paper : papers) {
-            ExamRecord record = latestRecords.get(paper.getPaperId());
-            PaperListItemVO vo = new PaperListItemVO();
-            vo.setPaperId(paper.getPaperId());
-            vo.setTitle(paper.getTitle());
-            vo.setSubject(paper.getSubject());
-            vo.setDescription(paper.getDescription());
-            vo.setQuestionCount(paper.getQuestionCount());
-            vo.setTotalScore(paper.getTotalScore());
-            vo.setUpdateTime(paper.getUpdateTime());
-            if (record == null) {
-                vo.setStatus(ExamConstant.STATUS_NOT_STARTED);
-            } else {
-                vo.setStatus(record.getStatus());
-                vo.setExamRecordId(record.getExamRecordId());
-                vo.setStartedAt(record.getStartedAt());
-                vo.setSubmittedAt(record.getSubmittedAt());
-                if (ExamConstant.STATUS_SUBMITTED.equals(record.getStatus())) {
-                    vo.setScore(record.getScore());
-                }
-            }
-            result.add(vo);
-        }
-        return result;
+    @Override
+    public List<PaperOptionVO> listPaperOptions() {
+        Long userId = currentUserId();
+        return paperService.lambdaQuery()
+                .select(Paper::getPaperId, Paper::getTitle, Paper::getSubject)
+                .eq(Paper::getOwnerId, userId)
+                .orderByDesc(Paper::getUpdateTime)
+                .list()
+                .stream()
+                .map(paper -> {
+                    PaperOptionVO vo = new PaperOptionVO();
+                    vo.setPaperId(paper.getPaperId());
+                    vo.setTitle(paper.getTitle());
+                    vo.setSubject(paper.getSubject());
+                    return vo;
+                })
+                .toList();
     }
 
     @Override
@@ -233,7 +282,7 @@ public class PaperExamServiceImpl implements PaperExamService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void submit(Long examRecordId) {
+    public void submit(Long examRecordId, boolean removeCorrectedWrong) {
         Long userId = currentUserId();
         ExamRecord record = requireRecord(examRecordId, userId);
         requireDoing(record);
@@ -259,6 +308,8 @@ public class PaperExamServiceImpl implements PaperExamService {
 
         BigDecimal total = BigDecimal.ZERO;
         Date now = new Date();
+        // 本轮答对的题目，用于按需清理错题库
+        List<Long> correctedQuestionIds = new ArrayList<>();
         for (PaperQuestion paperQuestion : paperQuestions) {
             Question question = questions.get(paperQuestion.getQuestionId());
             if (question == null) {
@@ -282,7 +333,17 @@ public class PaperExamServiceImpl implements PaperExamService {
             total = total.add(grade.score());
             if (grade.isCorrect() == ExamConstant.RESULT_WRONG) {
                 recordWrongQuestion(userId, paper.getPaperId(), question.getQuestionId(), now);
+            } else if (removeCorrectedWrong && grade.isCorrect() == ExamConstant.RESULT_CORRECT) {
+                correctedQuestionIds.add(question.getQuestionId());
             }
+        }
+
+        // 用户选择清理时，把本轮答对的题目从错题库移除
+        if (!correctedQuestionIds.isEmpty()) {
+            wrongQuestionService.lambdaUpdate()
+                    .eq(WrongQuestion::getOwnerId, userId)
+                    .in(WrongQuestion::getQuestionId, correctedQuestionIds)
+                    .remove();
         }
 
         record.setScore(total);
@@ -386,14 +447,36 @@ public class PaperExamServiceImpl implements PaperExamService {
     }
 
     @Override
-    public List<WrongQuestionVO> listWrongQuestions() {
+    public PageResult<WrongQuestionVO> listWrongQuestions(WrongQuestionQueryParam param) {
         Long userId = currentUserId();
-        List<WrongQuestion> wrongQuestions = wrongQuestionService.lambdaQuery()
+        int pageNum = param.getPageNum();
+        int pageSize = param.getPageSize();
+        String subject = StringUtils.hasText(param.getSubject()) ? param.getSubject().trim() : null;
+
+        LambdaQueryWrapper<WrongQuestion> wrapper = Wrappers.lambdaQuery(WrongQuestion.class)
                 .eq(WrongQuestion::getOwnerId, userId)
-                .orderByDesc(WrongQuestion::getLastWrongTime)
-                .list();
+                .eq(param.getPaperId() != null, WrongQuestion::getPaperId, param.getPaperId())
+                .orderByDesc(WrongQuestion::getLastWrongTime);
+        if (subject != null) {
+            // 科目存在题目表上：先取该科目下的题目ID，再过滤错题
+            List<Long> subjectQuestionIds = questionService.lambdaQuery()
+                    .select(Question::getQuestionId)
+                    .eq(Question::getSubject, subject)
+                    .list()
+                    .stream()
+                    .map(Question::getQuestionId)
+                    .toList();
+            if (subjectQuestionIds.isEmpty()) {
+                return PageResult.of(List.of(), 0L, pageNum, pageSize);
+            }
+            wrapper.in(WrongQuestion::getQuestionId, subjectQuestionIds);
+        }
+
+        Page<WrongQuestion> page = wrongQuestionService.page(new Page<>(pageNum, pageSize), wrapper);
+        List<WrongQuestion> wrongQuestions = page.getRecords();
+        List<WrongQuestionVO> result = new ArrayList<>(wrongQuestions.size());
         if (wrongQuestions.isEmpty()) {
-            return List.of();
+            return PageResult.of(result, page.getTotal(), pageNum, pageSize);
         }
 
         List<Long> questionIds = wrongQuestions.stream()
@@ -417,7 +500,6 @@ public class PaperExamServiceImpl implements PaperExamService {
                 : paperService.listByIds(paperIds).stream()
                         .collect(Collectors.toMap(Paper::getPaperId, Function.identity()));
 
-        List<WrongQuestionVO> result = new ArrayList<>(wrongQuestions.size());
         for (WrongQuestion wrongQuestion : wrongQuestions) {
             Question question = questions.get(wrongQuestion.getQuestionId());
             if (question == null) {
@@ -437,7 +519,7 @@ public class PaperExamServiceImpl implements PaperExamService {
             vo.setRemark(wrongQuestion.getRemark());
             result.add(vo);
         }
-        return result;
+        return PageResult.of(result, page.getTotal(), pageNum, pageSize);
     }
 
     @Override

@@ -1,17 +1,22 @@
 package com.papergen.generate.controller;
 
+import com.papergen.generate.domain.model.PageResult;
 import com.papergen.generate.domain.model.R;
 import com.papergen.generate.domain.params.BatchDeleteParam;
+import com.papergen.generate.domain.params.PaperQueryParam;
 import com.papergen.generate.domain.params.PaperReassembleParam;
 import com.papergen.generate.domain.vo.ExamDetailVO;
 import com.papergen.generate.domain.vo.PaperListItemVO;
+import com.papergen.generate.domain.vo.PaperOptionVO;
 import com.papergen.generate.domain.vo.PaperReassembleVO;
 import com.papergen.generate.service.PaperExamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,10 +36,22 @@ public class PaperController {
     @Autowired
     private PaperExamService paperExamService;
 
-    @Operation(summary = "我的试卷列表", description = "返回当前用户的试卷，status 为 not_started / doing / submitted")
+    @Operation(summary = "我的试卷列表", description = "分页返回当前用户的试卷，可按科目精确、标题模糊筛选，status 为 not_started / doing / submitted")
     @GetMapping
-    public R<List<PaperListItemVO>> list() {
-        return R.ok(paperExamService.listMyPapers());
+    public R<PageResult<PaperListItemVO>> list(@ParameterObject @ModelAttribute PaperQueryParam param) {
+        return R.ok(paperExamService.listMyPapers(param));
+    }
+
+    @Operation(summary = "试卷科目列表", description = "返回当前用户试卷中去重后的科目，空科目忽略")
+    @GetMapping("/subjects")
+    public R<List<String>> subjects() {
+        return R.ok(paperExamService.listPaperSubjects());
+    }
+
+    @Operation(summary = "试卷精简选项", description = "返回当前用户试卷的 paperId/title/subject，按更新时间倒序")
+    @GetMapping("/options")
+    public R<List<PaperOptionVO>> options() {
+        return R.ok(paperExamService.listPaperOptions());
     }
 
     @Operation(summary = "进行中答题详情", description = "只返回题干与用户已保存的作答，不含答案与解析")

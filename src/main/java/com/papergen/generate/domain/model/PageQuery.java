@@ -14,11 +14,11 @@ public class PageQuery {
     @Schema(description = "当前记录起始索引", required = true)
     @NotNull(message = "当前记录起始索引不能为空")
     @Min(value = 1, message = "当前页码必须大于0")
-    private Integer pageNum;
+    private Integer pageNum = 1;
 
     /** 每页显示记录数 */
     @Schema(description = "每页显示记录数", required = true)
     @NotNull(message = "每页显示记录数不能为空")
     @Min(value = 1, message = "每页显示记录数必须大于0")
-    private Integer pageSize;
+    private Integer pageSize = 10;
 }

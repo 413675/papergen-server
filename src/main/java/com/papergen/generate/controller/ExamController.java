@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -32,10 +33,12 @@ public class ExamController {
         return R.ok();
     }
 
-    @Operation(summary = "交卷", description = "客观题自动判分，错题写入错题库，主观题待批改")
+    @Operation(summary = "交卷", description = "客观题自动判分，错题写入错题库，主观题待批改；removeCorrectedWrong 为 true 时同时移除本轮答对的错题")
     @PostMapping("/{examRecordId}/submit")
-    public R<Void> submit(@PathVariable("examRecordId") Long examRecordId) {
-        paperExamService.submit(examRecordId);
+    public R<Void> submit(@PathVariable("examRecordId") Long examRecordId,
+                          @RequestParam(value = "removeCorrectedWrong", required = false, defaultValue = "false")
+                          boolean removeCorrectedWrong) {
+        paperExamService.submit(examRecordId, removeCorrectedWrong);
         return R.ok();
     }
 
