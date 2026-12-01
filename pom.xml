@@ -61,13 +61,6 @@
             <artifactId>caffeine</artifactId>
         </dependency>
 
-        <!-- Apache POI：导出试卷 Word（docx） -->
-        <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
-            <version>5.3.0</version>
-        </dependency>
-
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>

@@ -1,6 +1,5 @@
 package com.papergen.generate.controller;
 
-import com.papergen.generate.domain.entity.Paper;
 import com.papergen.generate.domain.model.PageResult;
 import com.papergen.generate.domain.model.R;
 import com.papergen.generate.domain.params.BatchDeleteParam;
@@ -11,14 +10,10 @@ import com.papergen.generate.domain.vo.PaperListItemVO;
 import com.papergen.generate.domain.vo.PaperOptionVO;
 import com.papergen.generate.domain.vo.PaperReassembleVO;
 import com.papergen.generate.service.PaperExamService;
-import com.papergen.generate.service.PaperExportService;
-import com.papergen.generate.service.PaperService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -26,12 +21,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -44,12 +35,6 @@ public class PaperController {
 
     @Autowired
     private PaperExamService paperExamService;
-
-    @Autowired
-    private PaperExportService paperExportService;
-
-    @Autowired
-    private PaperService paperService;
 
     @Operation(summary = "我的试卷列表", description = "分页返回当前用户的试卷，可按科目精确、标题模糊筛选，status 为 not_started / doing / submitted")
     @GetMapping
@@ -86,26 +71,6 @@ public class PaperController {
     public R<Void> delete(@PathVariable("paperId") Long paperId) {
         paperExamService.deletePaper(paperId);
         return R.ok();
-    }
-
-    @Operation(summary = "导出试卷 Word", description = "answer=false 导出试卷，answer=true 导出答案与评分标准")
-    @GetMapping("/{paperId}/export")
-    public void export(@PathVariable("paperId") Long paperId,
-                       @RequestParam(value = "answer", required = false, defaultValue = "false") boolean answer,
-                       HttpServletResponse response) throws IOException {
-        byte[] content = paperExportService.exportDocx(paperId, answer);
-        Paper paper = paperService.getById(paperId);
-        String title = paper != null && StringUtils.hasText(paper.getTitle()) ? paper.getTitle().trim() : "试卷";
-        String fileName = title + (answer ? "-答案与评分.docx" : "-试卷.docx");
-        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
-
-        response.setContentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("Content-Disposition",
-                "attachment; filename=\"" + encoded + "\"; filename*=UTF-8''" + encoded);
-        response.setContentLength(content.length);
-        response.getOutputStream().write(content);
-        response.flushBuffer();
     }
 
     @Operation(summary = "批量删除试卷", description = "按 ID 列表批量删除，任一份不存在或无权限时整体回滚")
