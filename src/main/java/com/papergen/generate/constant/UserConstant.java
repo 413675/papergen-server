@@ -30,6 +30,21 @@ public final class UserConstant {
      */
     public static final String GUEST_DISPLAY_NAME = "公共体验账号";
 
+    /**
+     * 匿名访客账号的登录名前缀，完整形式为 guest_<UUID>
+     */
+    public static final String GUEST_USERNAME_PREFIX = "guest_";
+
+    /**
+     * 匿名访客账号显示名前缀
+     */
+    public static final String GUEST_DISPLAY_NAME_PREFIX = "访客-";
+
+    /**
+     * 匿名访客账号的占位密码，非合法密码哈希，无法用于登录
+     */
+    public static final String GUEST_PASSWORD_HASH = "guest-no-login";
+
     private UserConstant() {
     }
 }
