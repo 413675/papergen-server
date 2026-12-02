@@ -9,6 +9,7 @@ import com.papergen.generate.domain.vo.ExamDetailVO;
 import com.papergen.generate.domain.vo.PaperListItemVO;
 import com.papergen.generate.domain.vo.PaperOptionVO;
 import com.papergen.generate.domain.vo.PaperReassembleVO;
+import com.papergen.generate.domain.vo.QuestionVO;
 import com.papergen.generate.domain.vo.WrongQuestionVO;
 
 import java.util.List;
@@ -33,6 +34,9 @@ public interface PaperExamService {
     /** 已提交详情：含答案、解析、用户作答与判分结果 */
     ExamDetailVO getResultDetail(Long paperId);
 
+    /** 练习预览：只读返回试卷题目、答案与解析，不创建答卷、不写任何数据 */
+    ExamDetailVO getPreviewDetail(Long paperId);
+
     /** 保存答题（仅进行中） */
     void saveAnswers(Long examRecordId, ExamAnswerSaveParam param);
 
@@ -50,6 +54,9 @@ public interface PaperExamService {
 
     /** 当前用户的错题分页列表，含答案与解析，可按科目/试卷筛选 */
     PageResult<WrongQuestionVO> listWrongQuestions(WrongQuestionQueryParam param);
+
+    /** 按题目ID批量加载完整题目信息（含答案与解析），供错题本、收藏夹等场景复用 */
+    List<QuestionVO> loadQuestionVOs(List<Long> questionIds);
 
     /** 删除一条错题记录 */
     void deleteWrongQuestion(Long wrongQuestionId);

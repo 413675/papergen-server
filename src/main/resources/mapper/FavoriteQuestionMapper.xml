@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.papergen.generate.mapper.FavoriteQuestionMapper">
+
+    <resultMap id="BaseResultMap" type="com.papergen.generate.domain.entity.FavoriteQuestion">
+            <id property="favoriteQuestionId" column="favorite_question_id" />
+            <result property="ownerId" column="owner_id" />
+            <result property="favoriteFolderId" column="favorite_folder_id" />
+            <result property="questionId" column="question_id" />
+            <result property="paperId" column="paper_id" />
+            <result property="note" column="note" />
+            <result property="createBy" column="create_by" />
+            <result property="createTime" column="create_time" />
+            <result property="updateBy" column="update_by" />
+            <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        favorite_question_id,owner_id,favorite_folder_id,question_id,paper_id,note,
+        create_by,create_time,update_by,update_time
+    </sql>
+</mapper>

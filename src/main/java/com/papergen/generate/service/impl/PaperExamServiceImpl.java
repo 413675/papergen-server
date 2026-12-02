@@ -231,6 +231,14 @@ public class PaperExamServiceImpl implements PaperExamService {
     }
 
     @Override
+    public ExamDetailVO getPreviewDetail(Long paperId) {
+        Long userId = currentUserId();
+        Paper paper = requirePaper(paperId, userId);
+        // 练习模式不创建答卷，只读取题目与答案
+        return buildDetail(paper, null, true);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveAnswers(Long examRecordId, ExamAnswerSaveParam param) {
         Long userId = currentUserId();
@@ -523,6 +531,33 @@ public class PaperExamServiceImpl implements PaperExamService {
     }
 
     @Override
+    public List<QuestionVO> loadQuestionVOs(List<Long> questionIds) {
+        if (questionIds == null || questionIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = questionIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Question> questions = questionService.listByIds(ids).stream()
+                .collect(Collectors.toMap(Question::getQuestionId, Function.identity()));
+        Map<Long, QuestionChoice> choices = loadChoices(ids);
+        Map<Long, QuestionBlank> blanks = loadBlanks(ids);
+        Map<Long, QuestionJudge> judges = loadJudges(ids);
+        Map<Long, QuestionShortAnswer> shortAnswers = loadShortAnswers(ids);
+        Map<Long, QuestionComprehensive> comprehensives = loadComprehensives(ids);
+        List<QuestionVO> result = new ArrayList<>(ids.size());
+        for (Long id : ids) {
+            Question question = questions.get(id);
+            if (question != null) {
+                result.add(buildQuestionVO(question, null, null, true,
+                        choices, blanks, judges, shortAnswers, comprehensives));
+            }
+        }
+        return result;
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteWrongQuestion(Long wrongQuestionId) {
         Long userId = currentUserId();
@@ -698,11 +733,13 @@ public class PaperExamServiceImpl implements PaperExamService {
         Map<Long, QuestionJudge> judges = loadJudges(questionIds);
         Map<Long, QuestionShortAnswer> shortAnswers = loadShortAnswers(questionIds);
         Map<Long, QuestionComprehensive> comprehensives = loadComprehensives(questionIds);
-        Map<Long, ExamAnswer> examAnswers = examAnswerService.lambdaQuery()
-                .eq(ExamAnswer::getExamRecordId, record.getExamRecordId())
-                .list()
-                .stream()
-                .collect(Collectors.toMap(ExamAnswer::getPaperQuestionId, Function.identity()));
+        Map<Long, ExamAnswer> examAnswers = record == null
+                ? Map.of()
+                : examAnswerService.lambdaQuery()
+                        .eq(ExamAnswer::getExamRecordId, record.getExamRecordId())
+                        .list()
+                        .stream()
+                        .collect(Collectors.toMap(ExamAnswer::getPaperQuestionId, Function.identity()));
 
         Map<Long, List<PaperQuestion>> questionsByPart = paperQuestions.stream()
                 .filter(item -> item.getPaperPartId() != null)
@@ -729,16 +766,17 @@ public class PaperExamServiceImpl implements PaperExamService {
         }
 
         ExamDetailVO detail = new ExamDetailVO();
-        detail.setExamRecordId(record.getExamRecordId());
+        detail.setExamRecordId(record == null ? null : record.getExamRecordId());
         detail.setPaperId(paper.getPaperId());
         detail.setTitle(paper.getTitle());
         detail.setDescription(paper.getDescription());
         detail.setSubject(paper.getSubject());
-        detail.setStatus(record.getStatus());
-        detail.setTotalScore(record.getTotalScore());
-        detail.setScore(record.getScore());
-        detail.setStartedAt(record.getStartedAt());
-        detail.setSubmittedAt(record.getSubmittedAt());
+        // 练习预览没有答卷，status 标记为 preview
+        detail.setStatus(record == null ? "preview" : record.getStatus());
+        detail.setTotalScore(record == null ? paper.getTotalScore() : record.getTotalScore());
+        detail.setScore(record == null ? null : record.getScore());
+        detail.setStartedAt(record == null ? null : record.getStartedAt());
+        detail.setSubmittedAt(record == null ? null : record.getSubmittedAt());
         detail.setParts(partVOs);
         return detail;
     }

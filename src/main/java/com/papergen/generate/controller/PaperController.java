@@ -81,6 +81,12 @@ public class PaperController {
         return R.ok(paperExamService.getResultDetail(paperId));
     }
 
+    @Operation(summary = "练习模式试卷内容", description = "只读返回题目、答案与解析，不创建答卷、不写入任何数据")
+    @GetMapping("/{paperId}/preview")
+    public R<ExamDetailVO> preview(@PathVariable("paperId") Long paperId) {
+        return R.ok(paperExamService.getPreviewDetail(paperId));
+    }
+
     @Operation(summary = "删除试卷", description = "同时删除答题记录、错题记录与导入的题目")
     @DeleteMapping("/{paperId}")
     public R<Void> delete(@PathVariable("paperId") Long paperId) {
