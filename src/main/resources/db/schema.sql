@@ -36,6 +36,11 @@ COMMENT ON COLUMN sys_user.create_by IS '创建人';
 COMMENT ON COLUMN sys_user.create_time IS '创建时间';
 COMMENT ON COLUMN sys_user.update_by IS '更新人';
 COMMENT ON COLUMN sys_user.update_time IS '更新时间';
+
+-- 公共体验账号：未登录时默认使用，user_id 固定为 0，无需注册登录
+INSERT INTO sys_user (sys_user_id, username, password_hash, display_name, role, status)
+VALUES (0, 'guest', 'guest-no-login', '公共体验账号', 'user', 1)
+ON CONFLICT (sys_user_id) DO NOTHING;
 CREATE UNIQUE INDEX uk_sys_user_username ON sys_user (username);
 
 -- 源文件
